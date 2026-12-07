@@ -1,20 +1,17 @@
-//! SigmaOS-night-light — CLI over the persistent light store.
+//! SigmaOS-night-light — GNOME night-light control via gsettings.
 //!
 //! Commands:
-//!   light add <id> <name> [kind] [detail]
-//!   light list
-//!   event add <id> <subject> [detail] [timestamp]
-//!   event list
-//!   stats
+//!   status                  Show all night-light settings
+//!   enable|disable          Toggle night-light-enabled
+//!   auto on|off             Toggle sunrise/sunset schedule
+//!   temp KELVIN             Set color temperature (1000–6500)
+//!   schedule HH:MM HH:MM    Set manual window
 //!
-//! Store location: `--store PATH`, `$SIGMAOS_NIGHT_LIGHT_STORE`, else
-//! `$XDG_STATE_HOME/sigmaos/night-light.db`.
+//! Env: SIGMAOS_GSETTINGS.
 
-use std::path::PathBuf;
 use std::process::ExitCode;
-use std::time::{SystemTime, UNIX_EPOCH};
 
-use night_light::{Event, Light, NightLight};
+use night_light::{validate_temperature, validate_time, NightLight};
 
 fn fail(msg: impl std::fmt::Display) -> ExitCode {
     eprintln!("sigmaos-night-light: {msg}");
@@ -23,142 +20,105 @@ fn fail(msg: impl std::fmt::Display) -> ExitCode {
 
 fn usage() -> ! {
     eprintln!(
-        "usage: sigmaos-night-light [--store PATH] <command>\n\
+        "usage: sigmaos-night-light <command>\n\
          \n\
          commands:\n\
-         \x20 light add <id> <name> [kind] [detail]\n\
-         \x20 light list\n\
-         \x20 event add <id> <subject> [detail] [timestamp]\n\
-         \x20 event list\n\
-         \x20 stats"
+         \x20 status\n\
+         \x20 enable|disable\n\
+         \x20 auto on|off\n\
+         \x20 temp KELVIN\n\
+         \x20 schedule HH:MM HH:MM"
     );
     std::process::exit(2);
 }
 
-fn store_path(args: &[String]) -> Result<(PathBuf, Vec<String>), ExitCode> {
-    let mut path = std::env::var("SIGMAOS_NIGHT_LIGHT_STORE")
-        .map(PathBuf::from)
-        .ok()
-        .or_else(|| {
-            std::env::var("XDG_STATE_HOME")
-                .ok()
-                .map(|d| PathBuf::from(d).join("sigmaos/night-light.db"))
-        })
-        .or_else(|| {
-            std::env::var("HOME")
-                .ok()
-                .map(|h| PathBuf::from(h).join(".local/state/sigmaos/night-light.db"))
-        })
-        .unwrap_or_else(|| PathBuf::from("night-light.db"));
-    let mut rest = Vec::new();
-    let mut it = args.iter();
-    while let Some(a) = it.next() {
-        if a == "--store" {
-            match it.next() {
-                Some(p) => path = PathBuf::from(p),
-                None => return Err(fail("--store requires a path")),
-            }
-        } else {
-            rest.push(a.clone());
+fn on_off(s: &str) -> Result<bool, ExitCode> {
+    match s {
+        "on" | "true" | "yes" | "1" => Ok(true),
+        "off" | "false" | "no" | "0" => Ok(false),
+        _ => {
+            eprintln!("sigmaos-night-light: expected on|off");
+            Err(ExitCode::FAILURE)
         }
     }
-    Ok((path, rest))
-}
-
-fn now() -> u64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|d| d.as_secs())
-        .unwrap_or(0)
 }
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
-    if args.iter().any(|a| a == "--help" || a == "-h") {
+    if args.is_empty() || args[0] == "-h" || args[0] == "--help" {
         usage();
     }
-    let (path, rest) = match store_path(&args) {
-        Ok(v) => v,
-        Err(code) => return code,
-    };
-    let mut store = match NightLight::load_from(&path) {
-        Ok(s) => s,
-        Err(e) => return fail(format!("cannot load {}: {e}", path.display())),
-    };
-    let (cmd, rest) = match rest.split_first() {
-        Some((c, sub)) => (c.as_str(), sub),
-        None => usage(),
-    };
-
-    let mut dirty = false;
-    match cmd {
-        "light" => match rest.first().map(String::as_str) {
-            Some("add") => {
-                let (id, name) = match (rest.get(1), rest.get(2)) {
-                    (Some(i), Some(n)) => (i.clone(), n.clone()),
-                    _ => usage(),
-                };
-                let kind = rest.get(3).cloned().unwrap_or_else(|| "default".into());
-                let detail = rest.get(4).cloned().unwrap_or_default();
-                match store.add_light(Light {
-                    id,
-                    name,
-                    kind,
-                    detail,
-                }) {
-                    Ok(()) => dirty = true,
-                    Err(e) => return fail(e),
-                }
+    let nl = NightLight::new();
+    match args[0].as_str() {
+        "status" => match nl.status() {
+            Ok(st) => {
+                println!("enabled: {}", st.enabled);
+                println!("automatic schedule: {}", st.automatic);
+                println!("temperature: {}K", st.temperature);
+                println!("schedule: {} → {}", st.schedule_from, st.schedule_to);
+                ExitCode::SUCCESS
             }
-            Some("list") => {
-                for it in store.lights() {
-                    println!("{}\t{}\t{}\t{}", it.id, it.name, it.kind, it.detail);
-                }
-            }
-            _ => usage(),
+            Err(e) => fail(e),
         },
-        "event" => match rest.first().map(String::as_str) {
-            Some("add") => {
-                let (id, subject) = match (rest.get(1), rest.get(2)) {
-                    (Some(i), Some(s)) => (i.clone(), s.clone()),
-                    _ => usage(),
-                };
-                let detail = rest.get(3).cloned().unwrap_or_default();
-                let timestamp = match rest.get(4) {
-                    Some(t) => match t.parse::<u64>() {
-                        Ok(v) => v,
-                        Err(_) => return fail(format!("invalid timestamp: {t}")),
-                    },
-                    None => now(),
-                };
-                match store.add_event(Event {
-                    id,
-                    subject,
-                    detail,
-                    timestamp,
-                }) {
-                    Ok(()) => dirty = true,
-                    Err(e) => return fail(e),
-                }
+        "enable" => match nl.set_enabled(true) {
+            Ok(()) => {
+                println!("night light enabled");
+                ExitCode::SUCCESS
             }
-            Some("list") => {
-                for e in store.events() {
-                    println!("{}\t{}\t{}\t{}", e.id, e.subject, e.timestamp, e.detail);
-                }
-            }
-            _ => usage(),
+            Err(e) => fail(e),
         },
-        "stats" => {
-            println!("lights: {}", store.light_count());
-            println!("events: {}", store.event_count());
+        "disable" => match nl.set_enabled(false) {
+            Ok(()) => {
+                println!("night light disabled");
+                ExitCode::SUCCESS
+            }
+            Err(e) => fail(e),
+        },
+        "auto" => {
+            let Some(v) = args.get(1) else { usage() };
+            match on_off(v) {
+                Ok(b) => match nl.set_automatic(b) {
+                    Ok(()) => {
+                        println!("automatic schedule {}", if b { "on" } else { "off" });
+                        ExitCode::SUCCESS
+                    }
+                    Err(e) => fail(e),
+                },
+                Err(c) => c,
+            }
+        }
+        "temp" => {
+            let Some(v) = args.get(1) else { usage() };
+            let k: u32 = match v.parse() {
+                Ok(k) => k,
+                Err(_) => return fail(format_args!("invalid temperature {v:?}")),
+            };
+            if let Err(e) = validate_temperature(k) {
+                return fail(e);
+            }
+            match nl.set_temperature(k) {
+                Ok(()) => {
+                    println!("temperature set to {k}K");
+                    ExitCode::SUCCESS
+                }
+                Err(e) => fail(e),
+            }
+        }
+        "schedule" => {
+            let (Some(from), Some(to)) = (args.get(1), args.get(2)) else {
+                usage()
+            };
+            if let Err(e) = validate_time(from).and_then(|_| validate_time(to)) {
+                return fail(e);
+            }
+            match nl.set_schedule(from, to) {
+                Ok(()) => {
+                    println!("schedule set to {from} → {to}");
+                    ExitCode::SUCCESS
+                }
+                Err(e) => fail(e),
+            }
         }
         _ => usage(),
     }
-
-    if dirty {
-        if let Err(e) = store.save_to(&path) {
-            return fail(format!("cannot save {}: {e}", path.display()));
-        }
-    }
-    ExitCode::SUCCESS
 }
