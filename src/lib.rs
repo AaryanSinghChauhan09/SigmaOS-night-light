@@ -142,8 +142,8 @@ impl NightLight {
             enabled: parse_gvariant_bool(&self.gs_get("night-light-enabled")?),
             automatic: parse_gvariant_bool(&self.gs_get("night-light-schedule-automatic")?),
             temperature: parse_gvariant_uint(&self.gs_get("night-light-temperature")?)?,
-            schedule_from: parse_gvariant_string(&self.gs_get("night-light-schedule-from")?),
-            schedule_to: parse_gvariant_string(&self.gs_get("night-light-schedule-to")?),
+            schedule_from: parse_gvariant_string(&self.gs_get("night-light-schedule-from")?)?,
+            schedule_to: parse_gvariant_string(&self.gs_get("night-light-schedule-to")?)?,
         })
     }
 
