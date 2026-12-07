@@ -23,7 +23,7 @@ pub enum NightLightError {
 impl fmt::Display for NightLightError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::Backend { tool, stderr } => write!(f, "gsettings: {}", stderr.trim()),
+            Self::Backend { stderr, .. } => write!(f, "gsettings: {}", stderr.trim()),
             Self::InvalidTemperature(t) => {
                 write!(f, "temperature {t}K outside 1000–6500")
             }
