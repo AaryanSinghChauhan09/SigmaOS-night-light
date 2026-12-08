@@ -1,3 +1,4 @@
+#![forbid(unsafe_code)]
 //! SigmaOS-night-light — GNOME night-light control via gsettings.
 //!
 //! Commands:
