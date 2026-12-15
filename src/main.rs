@@ -19,18 +19,23 @@ fn fail(msg: impl std::fmt::Display) -> ExitCode {
     ExitCode::FAILURE
 }
 
-fn usage() -> ! {
-    eprintln!(
-        "usage: sigmaos-night-light <command>\n\
+const USAGE: &str = "usage: sigmaos-night-light <command>\n\
          \n\
          commands:\n\
          \x20 status\n\
          \x20 enable|disable\n\
          \x20 auto on|off\n\
          \x20 temp KELVIN\n\
-         \x20 schedule HH:MM HH:MM"
-    );
+         \x20 schedule HH:MM HH:MM";
+
+fn usage() -> ! {
+    eprintln!("{USAGE}");
     std::process::exit(2);
+}
+
+fn help() -> ! {
+    println!("{USAGE}");
+    std::process::exit(0);
 }
 
 fn on_off(s: &str) -> Result<bool, ExitCode> {
@@ -47,7 +52,7 @@ fn on_off(s: &str) -> Result<bool, ExitCode> {
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     if args.is_empty() || args[0] == "-h" || args[0] == "--help" {
-        usage();
+        help();
     }
     let nl = NightLight::new();
     match args[0].as_str() {
