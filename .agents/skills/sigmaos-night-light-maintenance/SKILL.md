@@ -1,6 +1,6 @@
 ---
 name: sigmaos-night-light-maintenance
-description: Maintain SigmaOS-night-light (system): night light
+description: "Maintain SigmaOS-night-light (system): night light"
 ---
 
 # SigmaOS-night-light Maintenance & Parity Skill
