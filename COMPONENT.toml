@@ -3,7 +3,7 @@ name = "SigmaOS-night-light"
 tier = 2
 stability = "beta"
 language = "rust"
-description = "SigmaOS-night-light — Desktop component for SigmaOS."
+description = "real night-light control via `gsettings`"
 upstream = []
 
 [contract]
