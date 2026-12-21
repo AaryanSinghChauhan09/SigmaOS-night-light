@@ -1,6 +1,6 @@
 # SigmaOS-night-light
 
-- **Description:** night light
+- **Description:** SigmaOS-night-light — Desktop component for SigmaOS.
 - **Language:** rust · **Maturity:** Implemented
 - **Implementation:** Rust crate — 2 source file(s), ~406 non-empty LOC
 - **Tests:** `tests/` present
