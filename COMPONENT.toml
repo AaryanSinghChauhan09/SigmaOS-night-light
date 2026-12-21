@@ -3,7 +3,7 @@ name = "SigmaOS-night-light"
 tier = 2
 stability = "beta"
 language = "rust"
-description = "night light"
+description = "SigmaOS-night-light — Desktop component for SigmaOS."
 upstream = []
 
 [contract]
