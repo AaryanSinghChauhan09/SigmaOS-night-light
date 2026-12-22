@@ -4,7 +4,7 @@ night light
 
 ## Component contract
 
-- **Provides:** component
+- **Provides:** `sigmaos-night-light`
 - **Maturity:** Implemented
 - **Language:** rust
 
