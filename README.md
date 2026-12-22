@@ -1,6 +1,6 @@
 # SigmaOS-night-light
 
-- **Description:** SigmaOS-night-light — Desktop component for SigmaOS.
+- **Description:** real night-light control via `gsettings`
 - **Language:** rust · **Maturity:** Implemented
 - **Implementation:** Rust crate — 2 source file(s), ~406 non-empty LOC
 - **Tests:** `tests/` present

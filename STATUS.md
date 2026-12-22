@@ -4,7 +4,7 @@
 
 ## 1. Current Working Status
 
-- **Description:** night light
+- **Description:** real night-light control via `gsettings`
 - **Working State:** **Implemented & Tested**
 - **Component Metadata:** Name `SigmaOS-night-light` · Version `0.1.0` · Kind `desktop` · Category `Desktop`
 - **Declared Maturity:** `Implemented` | **Active Registry (`COMPONENTS-ACTIVE.toml`):** No
